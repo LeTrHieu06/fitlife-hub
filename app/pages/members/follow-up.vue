@@ -60,11 +60,11 @@
       <ReportingTable
         title="Expiring memberships"
         :columns="['Member', 'Expiry date']"
-        :empty="data.expiring.length ? undefined : 'No memberships expire in this window. Try a longer period.'"
+        :empty="expiringMemberships.length ? undefined : 'No memberships expire in this window. Try a longer period.'"
       >
         <tr
-          v-for="row in data.expiring"
-          :key="row.MaHV + row.NgayHetHan"
+          v-for="row in expiringMemberships"
+          :key="row.MaHV + '-' + row.NgayHetHan"
         >
           <td>
             <NuxtLink
@@ -132,6 +132,19 @@ const filterError = computed(function () {
 
 const { data, loading, load } = useReportRequest(function () {
   return store.followUp(Number(branchId.value), days.value)
+})
+
+const expiringMemberships = computed(function () {
+  if (!data.value) return []
+
+  const seen = new Set<string>()
+  return data.value.expiring.filter(function (row) {
+    const key = row.MaHV + '-' + row.NgayHetHan
+    if (seen.has(key)) return false
+
+    seen.add(key)
+    return true
+  })
 })
 
 async function apply() {
