@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Chạy mỗi đêm: trừ khỏi tổng chi tiêu những hóa đơn vừa ra khỏi cửa sổ 12 tháng.
 CREATE OR ALTER PROCEDURE sp_TruHoaDonQuaHan
 AS
 BEGIN

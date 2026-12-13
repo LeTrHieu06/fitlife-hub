@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Hoa hồng một HLV trong tháng theo chi nhánh, kèm lịch sử công tác.
 CREATE OR ALTER PROCEDURE sp_XemHoaHongVaCongTac
   @MaNV INT,
   @Thang INT,

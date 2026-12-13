@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- 5 gói có doanh thu cao nhất trong 6 tháng gần đây.
 CREATE OR ALTER PROCEDURE sp_GoiDoanhThuCaoNhat
 AS
 BEGIN

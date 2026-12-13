@@ -1,18 +1,10 @@
-/* =====================================================================
-   FitLife Hub - SINH DỮ LIỆU LỚN (tự code bằng T-SQL)
-   ---------------------------------------------------------------------
-   Mục đích: đủ dữ liệu (>= 70.000 dòng/bảng) để minh họa index ở 3.3.4/ch.4.
-   Chạy trên DB 14 bảng vừa tạo bằng create-tables.sql (còn trống hóa đơn).
-   Nếu chưa có chi nhánh thì tự tạo dữ liệu nền: 12 chi nhánh, 6 dịch vụ,
-   216 gói, 3 hạng. Chỉ chạy được 1 lần: đã có hóa đơn thì bỏ qua.
-
-   Số dòng dự kiến (12 tháng gần nhất tính tới hôm qua):
-     HoiVien 20.000 | HoaDon 80.000 (40.000 gói + 40.000 sản phẩm)
-     ChiTietHD_GDV ~70.000 | ChiTietHD_SP ~70.000
-     LichHenPT ~75.000 | CheckIn ~150.000
-   Dữ liệu "ngẫu nhiên" tính từ số thứ tự dòng (phép chia lấy dư),
-   nên chạy lại trên DB mới luôn ra đúng cùng một bộ dữ liệu.
-   ===================================================================== */
+-- Sinh dữ liệu mẫu đủ lớn (mỗi bảng chính trên 70.000 dòng) để đo index ở mục 3.3.4 và chương 4.
+-- Chạy trên DB vừa tạo bằng create-tables.sql. Chưa có chi nhánh thì script tự thêm 12 chi nhánh,
+-- 6 dịch vụ, 216 gói và 3 hạng. Đã có hóa đơn thì script không làm gì, nên chỉ chạy được một lần.
+--
+-- Dữ liệu trải trong 12 tháng tính tới hôm qua, khoảng: 20.000 hội viên, 80.000 hóa đơn
+-- (nửa gói, nửa sản phẩm), 70.000 dòng gói, 70.000 dòng sản phẩm, 75.000 lịch PT, 150.000 lượt check-in.
+-- Số "ngẫu nhiên" tính từ số thứ tự dòng, nên DB mới nào chạy ra cũng giống nhau.
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
@@ -27,19 +19,19 @@ END;
 BEGIN TRANSACTION;
 
 DECLARE @HomNay date = CAST(GETDATE() AS date);
-DECLARE @TuNgay date = DATEADD(DAY, -365, @HomNay);       -- đầu khoảng 12 tháng (check-in)
-DECLARE @TuNgayHD date = DATEADD(DAY, -90, @TuNgay);      -- hóa đơn từ 15 tháng trước, để đầu năm đã có gói còn hạn
-DECLARE @NgayVaoLam date = DATEADD(YEAR, -2, @HomNay);     -- nhân viên mới vào làm từ 2 năm trước
-DECLARE @NgayChuyen date = DATEADD(DAY, 180, @TuNgay);     -- ngày điều chuyển một số HLV
+DECLARE @TuNgay date = DATEADD(DAY, -365, @HomNay);       -- check-in bắt đầu từ đây
+DECLARE @TuNgayHD date = DATEADD(DAY, -90, @TuNgay);      -- hóa đơn bắt đầu sớm hơn 3 tháng, để ngày đầu đã có người còn gói
+DECLARE @NgayVaoLam date = DATEADD(YEAR, -2, @HomNay);     -- nhân viên vào làm từ 2 năm trước
+DECLARE @NgayChuyen date = DATEADD(DAY, 180, @TuNgay);     -- ngày chuyển chi nhánh của vài HLV
 DECLARE @SoHV int = 20000, @SoHDGoi int = 40000, @SoHDSP int = 40000;
 
-/* ---------- 0. Bảng số 1..N để sinh nhiều dòng một lúc ---------- */
+-- 0. Bảng số 1..N để sinh nhiều dòng cùng lúc
 CREATE TABLE #So (n int PRIMARY KEY);
 INSERT #So (n)
 SELECT TOP (200000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL))
 FROM sys.all_columns a CROSS JOIN sys.all_columns b;
 
--- Dữ liệu nền (cùng giá trị với sample-club.sql cũ của web)
+-- Dữ liệu nền: chi nhánh, dịch vụ, gói, hạng
 IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh)
 BEGIN
     INSERT dbo.ChiNhanh (TenCN, DiaChi, SDT, GioMoCua, GioDongCua, SucChua)
@@ -73,7 +65,7 @@ BEGIN
     CROSS JOIN (VALUES (3), (6), (12)) t(Thang);
 END;
 
--- Danh sách 12 chi nhánh, đánh số 1..12 (CN = số thứ tự chi nhánh)
+-- Đánh số 12 chi nhánh từ 1 tới 12 (cột CN)
 CREATE TABLE #CN (CN int PRIMARY KEY, MaCN int NOT NULL);
 INSERT #CN SELECT ROW_NUMBER() OVER (ORDER BY MaCN), MaCN FROM dbo.ChiNhanh;
 DECLARE @SoCN int = (SELECT COUNT(*) FROM #CN);
@@ -90,9 +82,9 @@ INSERT #Ten VALUES (0,N'An'),(1,N'Bình'),(2,N'Châu'),(3,N'Dũng'),(4,N'Giang')
                    (14,N'Nam'),(15,N'Ngân'),(16,N'Nhân'),(17,N'Phúc'),(18,N'Quân'),(19,N'Tâm'),
                    (20,N'Thảo'),(21,N'Trang'),(22,N'Tuấn'),(23,N'Vy');
 
-/* ---------- 1. Nhân viên và công tác ----------
-   Mỗi chi nhánh: 10 HLV, 3 Lễ tân, 2 Nhân viên bán hàng, 1 Quản lý = 16 người.
-   HLV số 10 của mỗi chi nhánh được điều chuyển sang chi nhánh kế tiếp vào @NgayChuyen. */
+-- 1. Nhân viên và công tác
+-- Mỗi chi nhánh 16 người: 10 HLV, 3 lễ tân, 2 nhân viên bán hàng, 1 quản lý.
+-- HLV số 10 của mỗi chi nhánh chuyển sang chi nhánh kế bên vào @NgayChuyen.
 CREATE TABLE #NV (MaNV int PRIMARY KEY, CN int, STT int, ChucVu nvarchar(20));
 DECLARE @MaNV0 int = (SELECT ISNULL(MAX(MaNV), 0) FROM dbo.NhanVien);
 
@@ -118,21 +110,21 @@ JOIN #Lot l ON l.i = nv.MaNV % 8
 JOIN #Ten t ON t.i = (nv.MaNV * 7) % 24;
 SET IDENTITY_INSERT dbo.NhanVien OFF;
 
--- Lần công tác đầu tiên (HLV số 10 kết thúc ngay trước ngày điều chuyển)
+-- Lần công tác đầu. HLV số 10 kết thúc hôm trước ngày chuyển
 INSERT dbo.CongTac (MaNV, MaCN, NgayBatDau, NgayKetThuc)
 SELECT nv.MaNV, c.MaCN, @NgayVaoLam,
        CASE WHEN nv.STT = 10 THEN DATEADD(DAY, -1, @NgayChuyen) END
 FROM #NV nv JOIN #CN c ON c.CN = nv.CN;
 
--- Lần công tác thứ hai của HLV được điều chuyển: sang chi nhánh kế tiếp
+-- Lần công tác thứ hai của HLV được chuyển, ở chi nhánh kế bên
 INSERT dbo.CongTac (MaNV, MaCN, NgayBatDau, NgayKetThuc)
 SELECT nv.MaNV, c.MaCN, @NgayChuyen, NULL
 FROM #NV nv JOIN #CN c ON c.CN = nv.CN % @SoCN + 1
 WHERE nv.STT = 10;
 
-/* ---------- 2. Hội viên ----------
-   Đều đăng ký trước hóa đơn đầu tiên (1-3 năm trước), nên mọi hóa đơn đều sau ngày đăng ký.
-   Mỗi hội viên có một chi nhánh "nhà" = (MaHV % 12) + 1, nơi mua gói và tập chủ yếu. */
+-- 2. Hội viên
+-- Ai cũng đăng ký từ 1 tới 3 năm trước, nên hóa đơn nào cũng sau ngày đăng ký.
+-- Mỗi người có một chi nhánh quen, (MaHV % 12) + 1, là nơi mua gói và tập nhiều nhất.
 DECLARE @MaHV0 int = (SELECT ISNULL(MAX(MaHV), 0) FROM dbo.HoiVien);
 
 SET IDENTITY_INSERT dbo.HoiVien ON;
@@ -152,8 +144,8 @@ JOIN #Ten t ON t.i = (s.n / 96) % 24
 WHERE s.n <= @SoHV;
 SET IDENTITY_INSERT dbo.HoiVien OFF;
 
-/* ---------- 3. Sản phẩm và tồn kho ----------
-   40 sản phẩm mới; mỗi chi nhánh có đủ 40 sản phẩm. Giá tại chi nhánh = giá chung. */
+-- 3. Sản phẩm và tồn kho
+-- 40 sản phẩm, chi nhánh nào cũng bán đủ cả 40 với cùng một giá.
 DECLARE @MaSP0 int = (SELECT ISNULL(MAX(MaSP), 0) FROM dbo.SanPham);
 CREATE TABLE #SPMau (i int PRIMARY KEY, Ten nvarchar(60), Loai nvarchar(20), Gia int);
 INSERT #SPMau VALUES
@@ -173,17 +165,17 @@ WHERE s.n <= 40;
 SET IDENTITY_INSERT dbo.SanPham OFF;
 INSERT #SP SELECT @MaSP0 + n, n FROM #So WHERE n <= 40;
 
--- Tồn kho tạm đặt 0, cập nhật lại ở bước 5 sau khi đã bán
+-- Tồn kho để 0 trước, bước 5 bán xong mới tính lại
 INSERT dbo.TonKho (MaCN, MaSP, SoLuongTon)
 SELECT c.MaCN, sp.MaSP, 0
 FROM #CN c CROSS JOIN #SP sp;
 
-/* ---------- 4. Hóa đơn gói dịch vụ ----------
-   40.000 hóa đơn, rải đều 455 ngày (15 tháng); 3/4 hóa đơn có 2 gói, còn lại 1 gói.
-   20.000 hóa đơn đầu: mỗi hội viên đúng 1 hóa đơn. 20.000 hóa đơn sau: chỉ 5.000 hội viên
-   "chăm" mua thêm (để có đủ các mức: chưa hạng, Silver, Gold, Platinum).
-   Thời hạn gói: 60% 3 tháng, 30% 6 tháng, 10% 12 tháng.
-   Hóa đơn lập tại chi nhánh nhà của hội viên, bởi 1 trong 3 Lễ tân của chi nhánh. */
+-- 4. Hóa đơn gói dịch vụ
+-- 40.000 hóa đơn rải đều trong 15 tháng, 3/4 số hóa đơn có 2 gói.
+-- 20.000 hóa đơn đầu chia đều mỗi người một cái. 20.000 hóa đơn sau dồn cho 5.000 người
+-- mua nhiều, để đủ cả người chưa có hạng lẫn Silver, Gold, Platinum.
+-- Gói 3 tháng chiếm 60%, 6 tháng 30%, 12 tháng 10%.
+-- Hóa đơn lập ở chi nhánh quen của hội viên, do một trong 3 lễ tân ở đó lập.
 DECLARE @MaHD0 int = (SELECT ISNULL(MAX(MaHD), 0) FROM dbo.HoaDon);
 CREATE TABLE #HD (MaHD int PRIMARY KEY, n int, MaHV int, CN int, NgayLap datetime2(0), MaNV int);
 
@@ -197,19 +189,19 @@ FROM #So s
 CROSS APPLY (SELECT @MaHV0 + 1 + CASE WHEN s.n <= @SoHV THEN (s.n * 7919) % @SoHV
                                       ELSE (s.n * 7919) % 5000 END AS MaHV) hv
 CROSS APPLY (SELECT hv.MaHV AS MaHV, hv.MaHV % @SoCN + 1 AS CN) x
-JOIN #NV nv ON nv.CN = x.CN AND nv.STT = 11 + s.n % 3                       -- Lễ tân STT 11..13
+JOIN #NV nv ON nv.CN = x.CN AND nv.STT = 11 + s.n % 3                       -- lễ tân là người số 11 tới 13
 WHERE s.n <= @SoHDGoi;
 
 SET IDENTITY_INSERT dbo.HoaDon ON;
 INSERT dbo.HoaDon (MaHD, NgayLap, GiamGia, HinhThucTT, MaHV, MaNV, MaCN, LoaiHD)
 SELECT h.MaHD, h.NgayLap,
-       CASE WHEN h.n % 10 = 0 THEN 100000 ELSE 0 END,                        -- 10% hóa đơn được giảm 100k
+       CASE WHEN h.n % 10 = 0 THEN 100000 ELSE 0 END,                        -- 1/10 số hóa đơn được giảm 100.000 đồng
        CASE h.n % 3 WHEN 0 THEN N'Tiền mặt' WHEN 1 THEN N'VNPay' ELSE N'Thẻ' END,
        h.MaHV, h.MaNV, c.MaCN, N'Gói dịch vụ'
 FROM #HD h JOIN #CN c ON c.CN = h.CN;
 SET IDENTITY_INSERT dbo.HoaDon OFF;
 
--- Các gói của từng chi nhánh, đánh số theo dịch vụ (0..5) và thời hạn (0..2)
+-- Đánh số gói của từng chi nhánh theo dịch vụ (0..5) và thời hạn (0..2)
 CREATE TABLE #Goi (CN int, DV int, TH int, MaGoi int, PRIMARY KEY (CN, DV, TH));
 INSERT #Goi
 SELECT c.CN, d.STT, CASE g.ThoiHan WHEN 3 THEN 0 WHEN 6 THEN 1 ELSE 2 END, g.MaGoi
@@ -217,7 +209,7 @@ FROM dbo.GoiDichVu g
 JOIN #CN c ON c.MaCN = g.MaCN
 JOIN (SELECT MaDV, ROW_NUMBER() OVER (ORDER BY MaDV) - 1 AS STT FROM dbo.DichVu) d ON d.MaDV = g.MaDV;
 
--- Dòng 1: dịch vụ n%6; dòng 2 (nếu có): dịch vụ khác dòng 1
+-- Dòng 1 lấy dịch vụ n%6, dòng 2 (nếu có) lấy một dịch vụ khác
 INSERT dbo.ChiTietHD_GDV (MaHD, MaGoi, NgayBatDau, DonGia)
 SELECT h.MaHD, g.MaGoi, CAST(h.NgayLap AS date), gd.GiaTien
 FROM #HD h
@@ -230,8 +222,8 @@ JOIN #Goi g ON g.CN = h.CN
 JOIN dbo.GoiDichVu gd ON gd.MaGoi = g.MaGoi
 WHERE dong.k = 1 OR h.n % 4 <> 0;
 
-/* ---------- 5. Hóa đơn sản phẩm ----------
-   40.000 hóa đơn, do 1 trong 2 Nhân viên bán hàng của chi nhánh nhà lập; 3/4 có 2 sản phẩm. */
+-- 5. Hóa đơn sản phẩm
+-- 40.000 hóa đơn do một trong 2 nhân viên bán hàng ở chi nhánh quen lập, 3/4 số hóa đơn có 2 sản phẩm.
 DECLARE @MaHD1 int = @MaHD0 + @SoHDGoi;
 CREATE TABLE #HDSP (MaHD int PRIMARY KEY, n int, MaHV int, CN int, NgayLap datetime2(0), MaNV int);
 
@@ -244,7 +236,7 @@ SELECT @MaHD1 + s.n, s.n, x.MaHV, x.CN,
 FROM #So s
 CROSS APPLY (SELECT @MaHV0 + 1 + (s.n * 6007) % @SoHV AS MaHV) hv
 CROSS APPLY (SELECT hv.MaHV AS MaHV, hv.MaHV % @SoCN + 1 AS CN) x
-JOIN #NV nv ON nv.CN = x.CN AND nv.STT = 14 + s.n % 2                       -- NV bán hàng STT 14..15
+JOIN #NV nv ON nv.CN = x.CN AND nv.STT = 14 + s.n % 2                       -- nhân viên bán hàng là người số 14 và 15
 WHERE s.n <= @SoHDSP;
 
 SET IDENTITY_INSERT dbo.HoaDon ON;
@@ -255,7 +247,7 @@ SELECT h.MaHD, h.NgayLap, 0,
 FROM #HDSP h JOIN #CN c ON c.CN = h.CN;
 SET IDENTITY_INSERT dbo.HoaDon OFF;
 
--- Dòng 1: sản phẩm n%40; dòng 2: sản phẩm cách 17 vị trí (luôn khác dòng 1)
+-- Dòng 1 lấy sản phẩm n%40, dòng 2 lấy sản phẩm cách đó 17 món nên không trùng
 INSERT dbo.ChiTietHD_SP (MaHD, MaSP, SoLuong, DonGia)
 SELECT h.MaHD, sp.MaSP, 1 + (h.n + dong.k) % 3, p.GiaBan
 FROM #HDSP h
@@ -264,14 +256,14 @@ JOIN #SP sp ON sp.STT = 1 + (h.n + (dong.k - 1) * 17) % 40
 JOIN dbo.SanPham p ON p.MaSP = sp.MaSP
 WHERE dong.k = 1 OR h.n % 4 <> 0;
 
--- Tồn kho còn lại sau khi bán: 20..79 (không âm)
+-- Bán xong, mỗi món còn 20 tới 79 cái
 UPDATE tk SET SoLuongTon = 20 + (tk.MaSP * 7 + tk.MaCN * 3) % 60
 FROM dbo.TonKho tk JOIN #SP sp ON sp.MaSP = tk.MaSP;
 
-/* ---------- 6. Lịch hẹn PT ----------
-   Mỗi dòng gói PT có 2..11 buổi, mỗi tuần 1 buổi, bắt đầu 2 ngày sau ngày mua.
-   HLV: 1 trong các HLV đang công tác tại chi nhánh nhà vào ngày tập.
-   Buổi đã qua: Đã hoàn thành (có thể có điểm) hoặc Hủy; buổi sắp tới: Đã đặt. */
+-- 6. Lịch hẹn PT
+-- Mỗi gói PT bán ra có 2 tới 11 buổi, tuần một buổi, buổi đầu sau ngày mua 2 ngày.
+-- HLV lấy trong số HLV đang làm ở chi nhánh quen vào ngày tập.
+-- Buổi đã qua thì đã hoàn thành (có khi có điểm) hoặc bị hủy, buổi sắp tới thì đang đặt.
 CREATE TABLE #PT (STT int IDENTITY PRIMARY KEY, MaHD int, MaGoi int, MaHV int, CN int,
                   NgayBatDau date, HetHan date, SoBuoi int);
 INSERT #PT (MaHD, MaGoi, MaHV, CN, NgayBatDau, HetHan, SoBuoi)
@@ -308,7 +300,7 @@ CROSS APPLY (
 ) hlv
 WHERE CAST(b.NgayGioTap AS date) < p.HetHan;
 
--- Trùng giờ (cùng HLV hoặc cùng hội viên): giữ 1 lịch, các lịch còn lại chuyển thành Hủy
+-- Lịch nào trùng giờ (cùng HLV hoặc cùng hội viên) thì giữ một, còn lại chuyển sang Hủy
 WITH TrungHLV AS (
     SELECT TrangThai, DiemDanhGia,
            ROW_NUMBER() OVER (PARTITION BY MaNV, NgayGioTap ORDER BY MaHD, MaGoi) AS r
@@ -325,11 +317,10 @@ INSERT dbo.LichHenPT (NgayGioTap, TrangThai, DiemDanhGia, MaHD, MaGoi, MaNV, MaC
 SELECT NgayGioTap, TrangThai, DiemDanhGia, MaHD, MaGoi, MaNV, MaCN
 FROM #LH ORDER BY NgayGioTap;
 
-/* ---------- 7. Check-in ----------
-   Mỗi dòng gói (mọi dịch vụ) sinh 1..4 lượt vào trong thời gian gói còn hạn,
-   chỉ lấy trong 12 tháng gần nhất và trước hôm nay.
-   40% lượt vào giờ cao điểm 17h-20h; 1/5 lượt tập ở chi nhánh khác chi nhánh nhà.
-   Mỗi hội viên tối đa 1 lượt/ngày nên không bị chồng lượt. Mọi lượt đều đã quét ra. */
+-- 7. Check-in
+-- Mỗi gói bán ra sinh 1 tới 4 lượt vào trong lúc gói còn hạn, chỉ trong 12 tháng gần đây.
+-- 40% lượt vào lúc 17h tới 20h, 1/5 lượt tập ở chi nhánh khác chi nhánh quen.
+-- Mỗi người một ngày tối đa một lượt nên không có lượt chồng nhau. Lượt nào cũng đã quét ra.
 CREATE TABLE #CI (MaHV int, MaCN int, ThoiGianVao datetime2(0), ThoiGianRa datetime2(0), ThietBi varchar(10));
 
 WITH DongGoi AS (
@@ -369,8 +360,8 @@ WHERE m.r = 1;
 INSERT dbo.CheckIn (MaHV, MaCN, ThoiGianVao, ThoiGianRa, ThietBi)
 SELECT MaHV, MaCN, ThoiGianVao, ThoiGianRa, ThietBi FROM #CI ORDER BY ThoiGianVao;
 
-/* ---------- 8. Điểm Loyalty, tổng chi tiêu 12 tháng, hạng ----------
-   Điểm của mỗi hóa đơn = phần nguyên của tổng thanh toán / 100.000 (như sp_ThanhToan). */
+-- 8. Điểm Loyalty, tổng chi tiêu 12 tháng, hạng
+-- Mỗi hóa đơn được tổng tiền chia 100.000 điểm, bỏ phần lẻ, giống sp_ThanhToan.
 UPDATE hv SET DiemLoyalty = d.Diem
 FROM dbo.HoiVien hv
 JOIN (SELECT h.MaHV, SUM((ISNULL(g.Tong, 0) + ISNULL(s.Tong, 0) - h.GiamGia) / 100000) AS Diem
@@ -382,7 +373,7 @@ COMMIT;
 
 EXEC dbo.sp_CapNhatChiTieuVaHang;
 
--- Số dòng các bảng chính
+-- Số dòng các bảng chính sau khi sinh
 SELECT 'HoiVien' AS Bang, COUNT(*) AS SoDong FROM dbo.HoiVien
 UNION ALL SELECT 'NhanVien', COUNT(*) FROM dbo.NhanVien
 UNION ALL SELECT 'CongTac', COUNT(*) FROM dbo.CongTac

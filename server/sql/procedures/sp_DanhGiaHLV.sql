@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Hội viên chấm điểm HLV sau buổi tập, mỗi buổi chấm một lần.
 CREATE OR ALTER PROCEDURE sp_DanhGiaHLV
   @MaLH INT,
   @Diem TINYINT

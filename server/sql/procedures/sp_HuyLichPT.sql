@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Hủy buổi PT chưa tới giờ tập.
 CREATE OR ALTER PROCEDURE sp_HuyLichPT
   @MaLH INT
 AS

@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Ai đã check-in ở một chi nhánh trong một ngày, xếp theo giờ vào.
 CREATE OR ALTER PROCEDURE sp_CheckInTrongNgay
   @MaCN INT,
   @Ngay DATE

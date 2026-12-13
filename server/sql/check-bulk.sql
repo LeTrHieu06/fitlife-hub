@@ -1,9 +1,6 @@
-/* =====================================================================
-   FitLife Hub - KIỂM TRA DỮ LIỆU SAU KHI SINH (chạy sau sample-bulk.sql)
-   Phần 1: số dòng từng bảng.
-   Phần 2: mỗi câu đếm số dòng VI PHẠM một business rule -> tất cả phải bằng 0.
-   Phần 3: vài số liệu phân bố để xem dữ liệu có hợp lý không.
-   ===================================================================== */
+-- Kiểm tra dữ liệu vừa sinh, chạy sau sample-bulk.sql.
+-- Phần 1 đếm số dòng. Phần 2 đếm số dòng sai từng luật nghiệp vụ, đúng thì đều bằng 0.
+-- Phần 3 xem dữ liệu phân bố có hợp lý không.
 SET NOCOUNT ON;
 
 -- Tổng tiền từng hóa đơn (trước và sau giảm giá) cho quy tắc 8 và 18
@@ -15,16 +12,16 @@ FROM dbo.HoaDon h
 OUTER APPLY (SELECT SUM(DonGia) AS Tong FROM dbo.ChiTietHD_GDV WHERE MaHD = h.MaHD) g
 OUTER APPLY (SELECT SUM(SoLuong * DonGia) AS Tong FROM dbo.ChiTietHD_SP WHERE MaHD = h.MaHD) s;
 
-/* ---------- Phần 1: số dòng ---------- */
+-- Phần 1: số dòng
 SELECT t.name AS Bang, SUM(p.rows) AS SoDong
 FROM sys.tables t JOIN sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1)
 GROUP BY t.name
 ORDER BY SoDong DESC;
 
-/* ---------- Phần 2: kiểm tra vi phạm (đều phải = 0) ---------- */
+-- Phần 2: số dòng sai luật, đều phải bằng 0
 DECLARE @KQ TABLE (STT int, QuyTac nvarchar(200), SoViPham int);
 
--- Khóa ngoại: SQL Server đã kiểm tra khi insert; ở đây kiểm tra lại các FK không bị tắt
+-- SQL Server đã kiểm tra khóa ngoại lúc insert, ở đây chỉ xem có khóa ngoại nào bị tắt không
 INSERT @KQ SELECT 1, N'Khóa ngoại bị tắt hoặc chưa được tin cậy', COUNT(*)
 FROM sys.foreign_keys WHERE is_disabled = 1 OR is_not_trusted = 1;
 
@@ -132,7 +129,7 @@ WHERE hv.TongChiTieu12T <> ISNULL(s.Tong, 0)
 SELECT STT, QuyTac, SoViPham, CASE WHEN SoViPham = 0 THEN 'OK' ELSE 'LOI' END AS KetQua
 FROM @KQ ORDER BY STT;
 
-/* ---------- Phần 3: phân bố dữ liệu ---------- */
+-- Phần 3: phân bố dữ liệu
 SELECT ISNULL(TenHang, N'(chưa có hạng)') AS Hang, COUNT(*) AS SoHoiVien
 FROM dbo.HoiVien GROUP BY TenHang ORDER BY MIN(TongChiTieu12T);
 

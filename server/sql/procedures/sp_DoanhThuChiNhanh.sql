@@ -1,13 +1,14 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Doanh thu của một chi nhánh trong khoảng ngày.
 CREATE OR ALTER PROCEDURE sp_DoanhThuChiNhanh
   @MaCN INT,
   @TuNgay DATE,
   @DenNgay DATE
 AS
 BEGIN
-  -- Mỗi dòng chi tiết là tiền cộng vào, GiamGia của hóa đơn là tiền trừ ra
+  -- Dòng chi tiết cộng tiền vào, giảm giá của hóa đơn trừ ra
   SELECT SUM(CAST(T.SoTien AS DECIMAL(18,0))) AS DoanhThu
   FROM (SELECT MaHD, DonGia AS SoTien FROM ChiTietHD_GDV
         UNION ALL

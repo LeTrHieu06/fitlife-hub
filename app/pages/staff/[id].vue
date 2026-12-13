@@ -278,9 +278,9 @@ function saveSalary(amount: number) {
 function transfer(branchId: number) {
   const id = Number(employeeId.value)
   return runAction('transfer', async function () {
-    await store.transfer(id, branchId, reportingToday())
+    await store.transfer(id, branchId, reportingTomorrow())
     await refresh()
-  }, 'Branch assignment saved.')
+  }, 'Branch assignment saved. It starts tomorrow.')
 }
 
 function updateContact(input: StaffContactInput) {

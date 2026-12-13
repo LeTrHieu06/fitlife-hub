@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Doanh thu từng chi nhánh trong khoảng ngày, để so sánh.
 CREATE OR ALTER PROCEDURE sp_DoanhThuHeThong
   @TuNgay DATE,
   @DenNgay DATE

@@ -1,9 +1,6 @@
-/* =====================================================================
-   FitLife Hub - TÀI KHOẢN DEMO (chạy sau sample-bulk.sql)
-   Mật khẩu chung của 6 tài khoản: FitLife@2026 (chỉ dùng trên máy cá nhân).
-   Gắn email vào hồ sơ có sẵn ở chi nhánh đầu tiên; thêm 1 người Ban giám đốc.
-   Chạy lại nhiều lần không lỗi.
-   ===================================================================== */
+-- Sáu tài khoản để thử web, mỗi vai trò một cái. Chạy sau sample-bulk.sql, chạy lại không sao.
+-- Mật khẩu chung là FitLife@2026, chỉ dùng trên máy mình.
+-- Script gắn email vào hồ sơ có sẵn ở chi nhánh đầu tiên và thêm một người ban giám đốc.
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 SET XACT_ABORT ON;

@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- HLV xác nhận buổi PT đã dạy xong.
 CREATE OR ALTER PROCEDURE sp_XacNhanHoanThanhPT
   @MaLH INT,
   @MaNV INT

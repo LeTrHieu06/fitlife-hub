@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Thêm một sản phẩm vào hóa đơn, lấy giá bán lúc bán.
 CREATE OR ALTER PROCEDURE sp_ThemSanPhamVaoHoaDon
   @MaHD INT,
   @MaSP INT,

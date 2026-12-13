@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Thêm một gói vào hóa đơn, lấy giá gói lúc bán.
 CREATE OR ALTER PROCEDURE sp_ThemGoiVaoHoaDon
   @MaHD INT,
   @MaGoi INT,

@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Quét thẻ ra: điền giờ ra cho lượt đang mở của hội viên.
 CREATE OR ALTER PROCEDURE sp_CheckOut
   @MaHV INT
 AS

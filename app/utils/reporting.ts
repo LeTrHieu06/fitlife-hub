@@ -24,6 +24,13 @@ export function reportingToday() {
   return clubDate.format(new Date())
 }
 
+// Ngày mai theo giờ của câu lạc bộ: sp_DieuChuyenNhanVien chỉ nhận ngày chuyển sau hôm nay.
+export function reportingTomorrow() {
+  const next = new Date(reportingToday() + 'T00:00:00Z')
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next.toISOString().slice(0, 10)
+}
+
 export function reportingDateLabel(date: string) {
   return displayDate.format(new Date(date + 'T00:00:00Z'))
 }

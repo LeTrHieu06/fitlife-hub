@@ -1,10 +1,11 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Hoa hồng PT trong tháng của từng HLV, tách theo chi nhánh dạy.
 CREATE OR ALTER PROCEDURE sp_TinhHoaHongThang
   @Thang INT,
   @Nam INT,
-  @TyLe INT                   -- X% (số nguyên, ví dụ 10)
+  @TyLe INT                   -- phần trăm hoa hồng, ví dụ 10
 AS
 BEGIN
   SELECT L.MaNV, L.MaCN,

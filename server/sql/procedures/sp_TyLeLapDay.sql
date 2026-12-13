@@ -1,6 +1,7 @@
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Số người trong phòng tập theo từng giờ và tỷ lệ so với sức chứa.
 CREATE OR ALTER PROCEDURE sp_TyLeLapDay
   @MaCN INT,
   @Ngay DATE
